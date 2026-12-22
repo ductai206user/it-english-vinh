@@ -12,7 +12,7 @@ function mock(){
  const interest=k=>(state.read[k]?Math.max(2,10-(Date.now()-state.read[k])/360000):0)+(state.seen[k]=='redo'?3:0)+(state.saved.includes(k)?1:0)+(state.seen[k]?1:0)
  const rank=a=>shuf(a).sort((x,y)=>interest(y)-interest(x))
  const pool=rank(ids(0).filter(k=>k!='o35')).slice(0,4)
- let plans=['A','B','P','X','W','C','E','F','I'].map(l=>rank(ids(1).filter(k=>(k[1]==l||l=='A'&&['gU9','gU10'].includes(k)&&interest(k)>0)&&!['gW4','gP7','gP15'].includes(k))).slice(0,8))
+ let plans=['A','B','P','X','W','C','E','F','I','R'].map(l=>rank(ids(1).filter(k=>(l=='A'?upExercise.includes(k):k[1]==l)&&!['gW4','gP7','gP15'].includes(k))).slice(0,8))
  let sum=a=>a.reduce((n,k)=>n+interest(k),0)
  let grammar=shuf(plans).sort((a,b)=>sum(b)-sum(a))[0]
  function select(j){
