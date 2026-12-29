@@ -6,37 +6,36 @@ service cloud.firestore {
         && request.auth.token.firebase.sign_in_provider == "google.com"
         && request.auth.token.email_verified == true;
     }
+    function validProgress(d) {
+      return d.keys().hasOnly(['seen','read','practice','saved','vocab','draft','updated'])
+        && d.get('seen', {}) is map && d.get('read', {}) is map
+        && d.get('practice', {}) is map && d.get('vocab', {}) is map
+        && d.get('saved', {}) is map && d.get('draft', '') is string
+        && d.updated == request.time;
+    }
+    function validAttempt(d) {
+      return d.keys().hasOnly(['done','body']) && d.done is int && d.done > 0
+        && d.body is string && d.body.size() > 0 && d.body.size() <= 500000;
+    }
+    function validVault(d) {
+      return d.keys().hasOnly(['version','salt','iv','sealed']) && d.version == 1
+        && d.salt is string && d.salt.size() == 24 && d.iv is string && d.iv.size() == 16
+        && d.sealed is string && d.sealed.size() >= 40 && d.sealed.size() <= 1024;
+    }
     match /itEnglishUsers/{uid} {
       match /study/progress {
         allow get: if owner(uid);
-        allow create, update: if owner(uid)
-          && request.resource.data.keys().hasOnly(['seen','read','practice','saved','vocab','draft','updated'])
-          && request.resource.data.get('seen', {}) is map
-          && request.resource.data.get('read', {}) is map
-          && request.resource.data.get('practice', {}) is map
-          && request.resource.data.get('vocab', {}) is map
-          && request.resource.data.get('saved', {}) is map
-          && request.resource.data.get('draft', '') is string
-          && request.resource.data.updated == request.time;
+        allow create, update: if owner(uid) && validProgress(request.resource.data);
       }
       match /attempts/{attempt} {
-        allow read: if owner(uid);
-        allow create, update: if owner(uid)
-          && attempt.matches('[0-9]+-[0-9]+')
-          && request.resource.data.keys().hasOnly(['done','body'])
-          && request.resource.data.done is int
-          && request.resource.data.body is string;
+        allow get: if owner(uid);
+        allow list: if owner(uid) && request.query.limit <= 30;
+        allow create, update: if owner(uid) && attempt.matches('[0-9]+-[0-9]+')
+          && validAttempt(request.resource.data);
       }
       match /private/gemini {
         allow get, delete: if owner(uid);
-        allow create, update: if owner(uid)
-          && request.resource.data.keys().hasOnly(['version','salt','iv','sealed'])
-          && request.resource.data.version == 1
-          && request.resource.data.salt is string && request.resource.data.salt.size() == 24
-          && request.resource.data.iv is string && request.resource.data.iv.size() == 16
-          && request.resource.data.sealed is string
-          && request.resource.data.sealed.size() >= 40
-          && request.resource.data.sealed.size() <= 1024;
+        allow create, update: if owner(uid) && validVault(request.resource.data);
       }
     }
   }
