@@ -32,11 +32,11 @@ function mock(){
 }
 function answerSheet(){
  if(view!='review'||!run?.done)return
- let html='<p class="hint">'+esc(run.title)+' · Đáp án tham khảo cho cả câu đã làm và câu bỏ trống.</p><div class="chips">'+parts.map((p,j)=>b(roman[j]+'. '+p,"document.getElementById('ans"+j+"').scrollIntoView()")).join('')+'</div>'
- html+=run.ids.map((list,j)=>'<section id="ans'+j+'"><h2>'+roman[j]+'. '+parts[j]+'</h2>'+list.map((k,i)=>{
+ let html='<p class="hint">'+esc(run.title)+' · Đáp án tham khảo cho cả câu đã làm và câu bỏ trống.</p><div class="chips">'+activeParts(run,(_,j)=>b(roman[j]+'. '+parts[j],"document.getElementById('ans"+j+"').scrollIntoView()"))+'</div>'
+ html+=activeParts(run,(list,j)=>'<section id="ans'+j+'"><h2>'+roman[j]+'. '+parts[j]+'</h2>'+list.map((k,i)=>{
   let v=run.ans[k]||'',pt=run.points[k]
-  return '<article><div class="row"><span class="label">Câu '+(i+1)+'</span><span class="tag '+(pt==1?'ok':'warm')+'">'+(pt==null?'Chờ tự chấm':fmt(pt*weights[j]/list.length)+' điểm')+'</span></div><b>'+esc(showQ(k))+'</b><p class="response"><small>Bài làm của bạn</small><br>'+(v.trim()?esc(v):'Bỏ trống')+'</p>'+reference(k)+(v.trim()&&j>=2?breakdown(k,v):'')+b('Xem và chấm lại',"modal.close();jump("+j+",'"+k+"')",'link','edit')+'</article>'
- }).join('')+'</section>').join('')
+  return '<article><div class="row"><span class="label">Câu '+(i+1)+'</span><span class="tag '+(pt==1?'ok':'warm')+'">'+(pt==null?'Chờ tự chấm':fmt(pt*weights[j]/list.length)+' điểm')+'</span></div><b>'+esc(showQ(k))+'</b><p class="response"><small>Bài làm của bạn</small><br>'+(v.trim()?esc(v):'Bỏ trống')+'</p>'+reference(k)+(v.trim()&&(j!==1||joined(run,k))?explain(run,k):'')+b('Xem và chấm lại',"modal.close();jump("+j+",'"+k+"')",'link','edit')+'</article>'
+ }).join('')+'</section>')
  pop('Tất cả đáp án',html,b('Về kết quả','summary()','primary'))
  modal.classList.add('sheet')
  modal.scrollTop=0
