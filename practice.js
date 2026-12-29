@@ -82,11 +82,17 @@ function testField(k){
 }
 function tileMarkup(k){
  const t=board(k),{items,glue}=tiles(k)
- const piece=(i,used)=>'<button type="button" class="piece" data-piece="'+i+'" aria-label="'+(used?'Gỡ ':'Chọn ')+esc(items[i])+'" onclick="movePiece(\''+k+'\','+i+','+used+')">'+esc(items[i])+'</button>'
+ const marks=mockHelp.tileFeedback(k)
+ const piece=(i,used,pos)=>{
+  const mark=used?marks[pos]:undefined
+  const note=mark==null?'':mark?'đúng vị trí':'sai vị trí'
+  return '<button type="button" class="piece'+(note?mark?' pos-right':' pos-wrong':'')+'" data-piece="'+i+'" aria-label="'+(used?'Gỡ ':'Chọn ')+esc(items[i])+(note?', '+note:'')+'" onclick="movePiece(\''+k+'\','+i+','+used+')">'+esc(items[i])+'</button>'
+ }
  const selected=new Set(t.used)
  return '<div class="builder" data-question="'+k+'"><div class="row"><small>'+(glue?'Ghép từ thành câu':'Ghép các chữ cái')+'</small><small>'+t.used.length+' / '+items.length+'</small></div>'+
  '<p class="tile-guide">Kéo vào giữa để đổi chỗ, thả ở mép để chèn. Chạm để chọn hoặc gỡ.</p>'+
- '<div class="assembled" aria-live="polite">'+(t.used.map(i=>piece(i,true)).join('')||'<span>Chọn bên dưới để ghép đáp án</span>')+'</div>'+
+ '<div class="assembled" aria-live="polite">'+(t.used.map((i,pos)=>piece(i,true,pos)).join('')||'<span>Chọn bên dưới để ghép đáp án</span>')+'</div>'+
+ mockHelp.checks(k)+
  '<div class="edit-tools">'+b('Hoàn tác',"movePiece('"+k+"',-1,true)",'link')+b('Làm lại',"movePiece('"+k+"',-2,true)",'link')+b('Trộn lại',"movePiece('"+k+"',-3,false)",'link','shuffle')+'</div>'+
  '<div class="pieces">'+(t.order.filter(i=>!selected.has(i)).map(i=>piece(i,false)).join('')||'<span>Đã ghép hết. Kéo xuống đây để gỡ.</span>')+'</div></div>'
 }
