@@ -96,3 +96,5 @@ function wordFinish(){
 go(0)
 if(state.draft?.end&&Date.now()>=state.draft.end)finish(true)
 
+
+cloud.restore()

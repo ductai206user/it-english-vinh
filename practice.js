@@ -202,8 +202,8 @@ const gemini=(()=>{
    '<a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Lấy khóa tại Google AI Studio ↗</a>'+
    '<label class="key-entry">Mô hình<input type="text" id="aiModel" autocomplete="off" maxlength="90" value="'+esc(model)+'"></label>'+
    '<p class="hint">Khi bật, mỗi lần chấm theo ý hoặc nộp bài, kể cả hết giờ, câu hỏi, đáp án mẫu và bài tự gõ cần chấm sẽ được gửi trực tiếp đến Google. Có thể phát sinh phí theo tài khoản của bạn.</p>'+
-   '<p class="hint">Khóa chỉ ở trong bộ nhớ của trang đến khi tải lại hoặc đóng tab. Hãy dùng khóa riêng giới hạn cho Gemini API và chỉ nhập trên thiết bị tin cậy.</p><p id="keyError" class="caution" role="alert"></p>',
-   (key?b('Tắt và xóa khóa','gemini.off()','outline'):'')+b(key?'Lưu thay đổi':'Bật chấm theo ý','gemini.save()','primary'))
+   cloud.vaultUI()+'<p class="hint">Khóa đang dùng chỉ ở trong bộ nhớ đến khi tải lại hoặc đóng tab. '+(firebaseSettings?'Nếu chọn lưu trên Firebase, bạn cần mở khóa lại bằng mật khẩu. ':'')+'Hãy dùng khóa riêng giới hạn cho Gemini API.</p><p id="keyError" class="caution" role="alert"></p>',
+   (key?b('Khóa phiên này','gemini.off()','outline'):'')+b(key?'Lưu thay đổi':'Bật chấm theo ý','gemini.save()','primary'))
  }
  function clear(){
   for(const req of requests)req.abort()
@@ -217,7 +217,7 @@ const gemini=(()=>{
   if(!/^gemini-[a-zA-Z0-9._-]{1,80}$/.test(name))return $('#keyError').textContent='Nhập tên mô hình bắt đầu bằng gemini-.'
   clear();key=next;model=name;modal.close();changed();notify('Đã bật Gemini cho lần mở trang này.')
  }
- function off(){clear();modal.close();changed();notify('Đã xóa khóa. Web sẽ chấm tại máy.')}
+ function off(){clear();modal.close();changed();notify('Đã tắt Gemini trên trang này.')}
  modal.addEventListener('close',()=>{if(!modal.open&&$('#privateKey'))$('#privateKey').value=''})
  window.addEventListener('pagehide',clear)
  window.addEventListener('pageshow',ev=>{if(ev.persisted)header()})
@@ -251,7 +251,12 @@ const gemini=(()=>{
    throw Error(controller.signal.aborted?'Đã dừng hoặc quá thời gian chấm.':'Không nhận được kết quả hợp lệ. Kiểm tra mạng hoặc mô hình.')
   }finally{clearTimeout(timer);requests.delete(controller)}
  }
- return {enabled,control,settings,save,off,assess}
+ function encryptFor(encrypt){
+  const value=$('#privateKey').value.trim()||key,name=$('#aiModel').value.trim()
+  if(!/^[\w.-]{12,256}$/.test(value)||!/^gemini-[a-zA-Z0-9._-]{1,80}$/.test(name))return null
+  return encrypt({key:value,model:name})
+ }
+ return {enabled,control,settings,save,off,assess,lock:clear,encryptFor}
 })()
 function aiRow(k,v){
  return {id:k,language:pOf(k)===2?'Tiếng Việt':'English',task:parts[pOf(k)],question:Q[k].q,reference:Q[k].a,answer:v}

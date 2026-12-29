@@ -46,3 +46,20 @@ dialog a{color:var(--blue);font-size:.88rem}dialog .row select{max-width:66%;tex
  dialog .row select{flex:none;font-size:.86rem}
 }
 @media(max-width:380px){.ai-btn svg,.edit-tools svg{display:none}.section-action>div{flex-basis:100%}}
+
+.cloud-button{border:1px solid var(--line);gap:6px;padding:8px 10px;color:#5146c8;font-size:.85rem;white-space:nowrap}
+.cloud-button.connected{color:#146854;background:#e7faf4}
+.cloud-button.pending{background:#f2efff}
+.cloud-button.issue{background:#fff0da;color:#8b5000}
+.cloud-actions{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0}
+.cloud-actions button{flex:auto}
+.import-box,.vault{margin-top:18px;padding:15px;border:1px solid var(--line);background:#f7f8fc;border-radius:13px}
+.identity{font-weight:700;overflow-wrap:anywhere}
+#cloudStatus:not(:empty),#vaultStatus:not(:empty){padding:10px 13px;font-size:.9rem;color:#4035a2;border-radius:10px;background:#efefff;margin:10px 0}
+.vault summary{cursor:pointer;color:var(--blue);font-weight:700;font-size:.9rem}
+.vault .key-entry input{background:white}
+dialog:not(.sheet){max-height:90dvh;overscroll-behavior:contain}
+@media(max-width:1250px){.cloud-button span{display:none}.cloud-button{border-radius:50%;width:39px;height:39px}}
+@media(min-width:861px) and (max-width:1250px){header nav button{padding:8px 6px;font-size:.82rem}header nav{gap:4px}}
+@media(max-width:460px){header .logo{font-size:1.06rem;gap:6px}.head-tools{gap:5px}.ai-btn svg{display:none}.ai-btn{padding:8px}.head-tools .avatar,.cloud-button{width:35px;height:35px}}
+@media(max-width:350px){header .mark{display:none}.head-tools{gap:3px}}

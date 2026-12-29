@@ -1,0 +1,43 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == "google.com"
+        && request.auth.token.email_verified == true;
+    }
+    match /itEnglishUsers/{uid} {
+      match /study/progress {
+        allow get: if owner(uid);
+        allow create, update: if owner(uid)
+          && request.resource.data.keys().hasOnly(['seen','read','practice','saved','vocab','draft','updated'])
+          && request.resource.data.get('seen', {}) is map
+          && request.resource.data.get('read', {}) is map
+          && request.resource.data.get('practice', {}) is map
+          && request.resource.data.get('vocab', {}) is map
+          && request.resource.data.get('saved', {}) is map
+          && request.resource.data.get('draft', '') is string
+          && request.resource.data.updated == request.time;
+      }
+      match /attempts/{attempt} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid)
+          && attempt.matches('[0-9]+-[0-9]+')
+          && request.resource.data.keys().hasOnly(['done','body'])
+          && request.resource.data.done is int
+          && request.resource.data.body is string;
+      }
+      match /private/gemini {
+        allow get, delete: if owner(uid);
+        allow create, update: if owner(uid)
+          && request.resource.data.keys().hasOnly(['version','salt','iv','sealed'])
+          && request.resource.data.version == 1
+          && request.resource.data.salt is string && request.resource.data.salt.size() == 24
+          && request.resource.data.iv is string && request.resource.data.iv.size() == 16
+          && request.resource.data.sealed is string
+          && request.resource.data.sealed.size() >= 40
+          && request.resource.data.sealed.size() <= 1024;
+      }
+    }
+  }
+}
