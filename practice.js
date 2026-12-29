@@ -82,12 +82,13 @@ function testField(k){
 }
 function tileMarkup(k){
  const t=board(k),{items,glue}=tiles(k)
- const piece=(i,used)=>'<button type="button" class="piece" aria-label="'+(used?'Gỡ ':'Chọn ')+esc(items[i])+'" onclick="movePiece(\''+k+'\','+i+','+used+')">'+esc(items[i])+'</button>'
+ const piece=(i,used)=>'<button type="button" class="piece" data-piece="'+i+'" aria-label="'+(used?'Gỡ ':'Chọn ')+esc(items[i])+'" onclick="movePiece(\''+k+'\','+i+','+used+')">'+esc(items[i])+'</button>'
  const selected=new Set(t.used)
- return '<div class="builder"><div class="row"><small>'+(glue?'Ghép từ thành câu':'Ghép các chữ cái')+'</small><small>'+t.used.length+' / '+items.length+'</small></div>'+
+ return '<div class="builder" data-question="'+k+'"><div class="row"><small>'+(glue?'Ghép từ thành câu':'Ghép các chữ cái')+'</small><small>'+t.used.length+' / '+items.length+'</small></div>'+
+ '<p class="tile-guide">Kéo vào giữa để đổi chỗ, thả ở mép để chèn. Chạm để chọn hoặc gỡ.</p>'+
  '<div class="assembled" aria-live="polite">'+(t.used.map(i=>piece(i,true)).join('')||'<span>Chọn bên dưới để ghép đáp án</span>')+'</div>'+
  '<div class="edit-tools">'+b('Hoàn tác',"movePiece('"+k+"',-1,true)",'link')+b('Làm lại',"movePiece('"+k+"',-2,true)",'link')+b('Trộn lại',"movePiece('"+k+"',-3,false)",'link','shuffle')+'</div>'+
- '<div class="pieces">'+(t.order.filter(i=>!selected.has(i)).map(i=>piece(i,false)).join('')||'<span>Đã ghép hết. Chạm vào từng mảnh để gỡ.</span>')+'</div></div>'
+ '<div class="pieces">'+(t.order.filter(i=>!selected.has(i)).map(i=>piece(i,false)).join('')||'<span>Đã ghép hết. Kéo xuống đây để gỡ.</span>')+'</div></div>'
 }
 function refreshField(k){
  const t=board(k),{items,glue}=tiles(k)
@@ -102,17 +103,176 @@ function swapMode(k,i){
  t.mode=mode
  refreshField(k)
 }
-function movePiece(k,i,remove){
- if(view!=='test'||!isDrill(run)||!canJoin(k))return
- const t=board(k)
- if(t.mode!=='join')return
- if(i===-3)t.order=shuf(t.order)
- else if(i===-2)t.used=[]
- else if(i===-1)t.used.pop()
- else if(remove)t.used=t.used.filter(x=>x!==i)
- else if(t.order.includes(i)&&!t.used.includes(i))t.used.push(i)
+// Each command changes only the order of the original tile IDs. Undo data is
+// short-lived so it doesn't increase the size of drafts sent to Firestore.
+const pieceUndo=new WeakMap()
+function editPieces(k,fn){
+ if(view!=='test'||!isDrill(run)||!canJoin(k)||!joined(run,k))return
+ if(run.end&&Date.now()>=run.end)return finish(true)
+ const t=board(k),before=t.used.slice()
+ const stack=pieceUndo.get(t)||[]
+ if(fn){
+  fn(t)
+  if(t.used.length===before.length&&t.used.every((v,i)=>v===before[i]))return
+  stack.push(before)
+  if(stack.length>40)stack.shift()
+  pieceUndo.set(t,stack)
+ }else if(stack.length)t.used=stack.pop()
+ else t.used.pop()
  refreshField(k)
 }
+function movePiece(k,i,remove){
+ if(!joined(run,k)||view!=='test')return
+ if(i===-3){const t=board(k);t.order=shuf(t.order);refreshField(k);return}
+ if(i===-1)return editPieces(k)
+ editPieces(k,t=>{
+  if(i===-2)t.used=[]
+  else if(remove)t.used=t.used.filter(x=>x!==i)
+  else if(t.order.includes(i)&&!t.used.includes(i))t.used.push(i)
+ })
+}
+function placePiece(k,id,action,target){
+ editPieces(k,t=>{
+  const a=t.used,from=a.indexOf(id),to=a.indexOf(target)
+  if(!t.order.includes(id)||id===target)return
+  if(action==='return'){if(from!==-1)a.splice(from,1);return}
+  if(action==='swap'&&to!==-1){
+   if(from!==-1)a[from]=target
+   a[to]=id
+  }else if(action==='end'||(to!==-1&&['before','after'].includes(action))){
+   if(from!==-1)a.splice(from,1)
+   const pos=action==='end'?a.length:a.indexOf(target)+Number(action==='after')
+   a.splice(pos,0,id)
+  }
+ })
+}
+
+;(()=>{
+ let drag=null
+ const labels={swap:'Đổi chỗ',before:'Chèn trước',after:'Chèn sau',end:'Thêm vào cuối',return:'Gỡ khỏi câu'}
+ function dropAt(d){
+  const {answer,bank,x,y}=d
+  const inside=r=>x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom
+  if(inside(bank.getBoundingClientRect()))return d.inAnswer?{zone:bank,action:'return'}:null
+  if(!inside(answer.getBoundingClientRect()))return null
+  const chips=answer.querySelectorAll('.piece')
+  if(!chips.length)return {zone:answer,action:'end'}
+  // Use the nearest row, then the nearest chip, including whitespace at
+  // line breaks. Only a direct hit in the middle swaps/replaces a tile.
+  let best=Infinity,zone,box
+  for(const el of chips){
+   const r=el.getBoundingClientRect()
+   const distance=Math.abs(y-(r.top+r.bottom)/2)*10000+Math.max(0,r.left-x,x-r.right)
+   if(distance<best){best=distance;zone=el;box=r}
+  }
+  const target=Number(zone.dataset.piece)
+  if(target===d.id)return null
+  const ratio=(x-box.left)/box.width
+  const action=ratio<.23?'before':ratio>.77?'after':'swap'
+  return {zone,target,action}
+ }
+ function unmark(d){
+  if(d.drop)delete d.drop.zone.dataset.drop
+  d.drop=null
+ }
+ function preview(d){
+  const next=dropAt(d)
+  if(next?.zone!==d.drop?.zone||next?.action!==d.drop?.action){
+   unmark(d)
+   if(next){next.zone.dataset.drop=next.action;d.drop=next}
+  }
+  d.ghost.dataset.tip=next?(next.action==='swap'&&!d.inAnswer?'Thay thế':labels[next.action]):'Thả để hủy'
+  const w=d.ghost.offsetWidth
+  const x=Math.max(4,Math.min(innerWidth-w-4,d.x-w/2))
+  const y=d.y<100?d.y+22:d.y-d.ghost.offsetHeight-32
+  d.ghost.style.transform='translate3d('+x+'px,'+y+'px,0)'
+ }
+ function scrollFrame(d){
+  if(drag!==d)return
+  if(!d.source.isConnected||view!=='test'||modal.open)return stop(false)
+  const dy=Math.max(-13,Math.min(13,Math.min(0,d.y-65)/4+Math.max(0,d.y-innerHeight+65)/4))
+  if(dy){window.scrollBy(0,dy);preview(d)}
+  d.frame=requestAnimationFrame(()=>scrollFrame(d))
+ }
+ function stop(commit){
+  const d=drag
+  if(!d)return
+  drag=null
+  if(!d.ghost)return
+  cancelAnimationFrame(d.frame)
+  const drop=d.drop
+  unmark(d)
+  d.ghost.remove()
+  d.source.classList.remove('moving')
+  d.root.classList.remove('sorting')
+  if(commit&&drop&&d.source.isConnected&&d.run===run)
+   placePiece(d.k,d.id,drop.action,drop.target)
+ }
+ document.addEventListener('pointerdown',e=>{
+  if(drag||e.button!==0||!e.isPrimary||view!=='test')return
+  const source=e.target.closest('.builder .piece')
+  if(!source)return
+  const root=source.closest('.builder'),k=root.dataset.question
+  if(!joined(run,k))return
+  source.setPointerCapture(e.pointerId)
+  drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,source,root,k,run,
+   answer:root.querySelector('.assembled'),bank:root.querySelector('.pieces'),
+   inAnswer:!!source.closest('.assembled'),id:Number(source.dataset.piece)}
+ })
+ document.addEventListener('pointermove',e=>{
+  const d=drag
+  if(!d||e.pointerId!==d.pointer)return
+  if(!d.ghost){
+   if(Math.hypot(d.x-e.clientX,d.y-e.clientY)<7)return
+   d.ghost=document.createElement('div')
+   d.ghost.className='piece tile-ghost'
+   d.ghost.setAttribute('aria-hidden','true')
+   d.ghost.textContent=d.source.textContent
+   document.body.append(d.ghost)
+   d.source.classList.add('moving');d.root.classList.add('sorting')
+   d.frame=requestAnimationFrame(()=>scrollFrame(d))
+  }
+  d.x=e.clientX;d.y=e.clientY
+  preview(d)
+ })
+ document.addEventListener('pointerup',e=>{
+  const d=drag
+  if(!d||e.pointerId!==d.pointer)return
+  if(d.ghost){
+   d.x=e.clientX;d.y=e.clientY;preview(d)
+   // Swallow only the click synthesized at the end of this drag, even
+   // when releasing outside the target or cancelling with Escape.
+   suppressTap(d.source)
+  }
+  stop(true)
+ })
+ function suppressTap(source){
+  function blockClick(e){e.preventDefault();e.stopImmediatePropagation()}
+  function reset(){
+   source.removeEventListener('click',blockClick,true)
+   source.removeEventListener('pointerdown',reset,true)
+  }
+  source.addEventListener('click',blockClick,{capture:true,once:true})
+  source.addEventListener('pointerdown',reset,{capture:true,once:true})
+  setTimeout(reset,450)
+ }
+ for(const type of ['pointercancel','lostpointercapture'])document.addEventListener(type,e=>{
+  if(drag?.pointer===e.pointerId)stop(false)
+ })
+ window.addEventListener('blur',()=>stop(false))
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&drag?.ghost){suppressTap(drag.source);stop(false);return}
+  if(!e.altKey||!['ArrowLeft','ArrowRight'].includes(e.key)||view!=='test')return
+  const source=e.target.closest('.assembled .piece')
+  if(!source)return
+  e.preventDefault()
+  const k=source.closest('.builder').dataset.question,id=Number(source.dataset.piece)
+  const neighbor=e.key==='ArrowLeft'?source.previousElementSibling:source.nextElementSibling
+  if(!neighbor)return
+  placePiece(k,id,'swap',Number(neighbor.dataset.piece))
+  $('#edit'+k+' .assembled [data-piece="'+id+'"]')?.focus()
+ })
+})()
 function joined(d,k){return isDrill(d)&&d.boards?.[k]?.mode==='join'}
 function joinScore(k,v){
  // Score the ordered subsequence, not the bag of (already supplied) words.
