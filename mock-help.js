@@ -1,4 +1,4 @@
-// Study tools for the post-review mock only. No answers or lookups are sent to a service.
+// Language aids are shared with section study. Only the full post-study mock checks tile positions.
 // Vietnamese glosses are study aids translated from the existing bank.
 const mockHelp=(()=>{
 const vietnamese=`
@@ -424,7 +424,8 @@ const normalize=t=>t.toLowerCase().replaceAll('’',"'")
 const phrases=[...phraseNotes,...words.map(w=>[w.en,w.vi,''])].map(([term,meaning,note])=>({
  term:normalize(term),meaning,note
 })).sort((a,b)=>b.term.length-a.term.length)
-const enabled=()=>view==='test'&&run?.k==='mock'
+const inMock=()=>view==='test'&&run?.k==='mock'
+const languageEnabled=()=>view==='study'||inMock()
 const translated=k=>k[0]==='e'?Q[k].a:k[0]==='v'?Q[k].q:k.startsWith('gI')?Q[k].q.match(/\(([^)]+)\)/)?.[1]:vietnamese[k]
 function partsOf(k){
  const text=Q[k].q,parts=[]
@@ -457,18 +458,20 @@ function label(k,shown){
  return shown?'Ẩn tiếng Việt':'Hiện tiếng Việt'
 }
 function prompt(k,text){
- if(!enabled())return '<p class="prompt">'+esc(text)+'</p>'
+ if(!languageEnabled())return '<p class="prompt">'+esc(text)+'</p>'
  const original=k[0]==='v'
- const tools='<div class="lang-tools"><button type="button" class="lang-toggle" aria-expanded="'+original+'" aria-controls="vi-'+k+'" onclick="mockHelp.toggle(this)">'+icon('translate')+'<span>'+label(k,original)+'</span></button>'+
+ // The preposition exercises include a Vietnamese clue in the source prompt.
+ const shown=original||(view==='study'&&k.startsWith('gI'))
+ const tools='<div class="lang-tools"><button type="button" class="lang-toggle" aria-expanded="'+shown+'" aria-controls="vi-'+k+'" onclick="mockHelp.toggle(this)">'+icon('translate')+'<span>'+label(k,shown)+'</span></button>'+
  '<button type="button" class="lex-toggle" aria-pressed="false" onclick="mockHelp.lookup(this)">'+icon('book')+'Tra từ</button></div>'
  const source=k.startsWith('gI')?text.split('  (')[0]:text
  return '<div class="language" data-q="'+k+'">'+tools+
  '<p class="prompt source"'+(original?' id="vi-'+k+'"':'')+'>'+esc(source)+'</p>'+
  '<div class="lex-hint" hidden>Chạm vào '+(original?'cụm tiếng Việt':'từ trong câu')+' để xem nghĩa và cách dùng.</div>'+
- (original?'':'<div class="vi-line" id="vi-'+k+'" hidden><strong>'+(k[0]==='e'?'Bản dịch mẫu':'Nghĩa tham khảo')+'</strong><p>'+esc(translated(k))+'</p></div>')+'</div>'
+ (original?'':'<div class="vi-line" id="vi-'+k+'"'+(shown?'':' hidden')+'><strong>'+(k[0]==='e'?'Bản dịch mẫu':'Nghĩa tham khảo')+'</strong><p>'+esc(translated(k))+'</p></div>')+'</div>'
 }
 function toggle(el){
- if(!enabled())return
+ if(!languageEnabled())return
  const host=el.closest('.language'),k=host.dataset.q,vi=$('#vi-'+k)
  const show=vi.hidden
  if(!show&&k[0]==='v')setLookup(host,false)
@@ -485,7 +488,7 @@ function setLookup(host,on){
  host.querySelector('.lex-hint').hidden=!on
 }
 function lookup(el){
- if(enabled())setLookup(el.closest('.language'),el.getAttribute('aria-pressed')!=='true')
+ if(languageEnabled())setLookup(el.closest('.language'),el.getAttribute('aria-pressed')!=='true')
 }
 function phraseAt(text,p){
  const full=normalize(text)
@@ -539,7 +542,7 @@ function explanation(k,p){
  (isVi?'':example(k,normalize(eng)))+'</div>'
 }
 function explain(el,i){
- if(!enabled())return
+ if(!languageEnabled())return
  const k=el.closest('.language').dataset.q,p=partsOf(k)[i]
  if(!p)return
  pop(esc(p.term),explanation(k,p),b('Quay lại câu hỏi','modal.close()','primary'))
@@ -553,16 +556,16 @@ function checkState(k){
  const flags=t.used.map((id,pos)=>items[id].toLowerCase()===items[pos].toLowerCase())
  return {flags,correct:flags.filter(Boolean).length,remaining:items.length-t.used.length}
 }
-function checked(k){return enabled()&&joined(run,k)&&feedback.has(board(k))}
+function checked(k){return inMock()&&joined(run,k)&&feedback.has(board(k))}
 function checks(k){
- if(!enabled()||!joined(run,k))return ''
+ if(!inMock()||!joined(run,k))return ''
  const active=checked(k),t=board(k)
  const {correct,remaining}=checkState(k)
  const message=active?correct+' đúng · '+(t.used.length-correct)+' sai'+(remaining?' · Còn '+remaining+' mảnh':''):''
  return '<div class="position-tools"><button type="button" class="soft" aria-pressed="'+active+'" onclick="mockHelp.check(this)" '+(!t.used.length?'disabled':'')+'>'+icon('check')+'<span>'+(active?'Ẩn kết quả':'Kiểm tra vị trí')+'</span></button><span role="status">'+message+'</span></div>'
 }
 function check(el){
- if(!enabled())return
+ if(!inMock())return
  const root=el.closest('.builder'),k=root.dataset.question
  if(!joined(run,k)||!board(k).used.length)return
  if(run.end&&Date.now()>=run.end)return finish(true)
@@ -573,7 +576,7 @@ function check(el){
  $('#edit'+k+' .position-tools button')?.focus({preventScroll:true})
 }
 function tileFeedback(k){
- if(!enabled()||!joined(run,k))return []
+ if(!inMock()||!joined(run,k))return []
  if(!board(k).used.length)feedback.delete(board(k))
  return checked(k)?checkState(k).flags:[]
 }
