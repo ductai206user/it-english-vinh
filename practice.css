@@ -110,3 +110,19 @@ dialog:not(.sheet){max-height:90dvh;overscroll-behavior:contain}
 .lex-more summary{font-weight:700;color:var(--blue);cursor:pointer;font-size:.91rem}
 .lex-more small{margin-top:6px}
 @media(max-width:480px){.lang-tools button,.position-tools button{font-size:.8rem;padding:8px 9px}.lang-tools{gap:5px}.position-tools{gap:6px}.position-tools [role=status]{font-size:.8rem}}
+.lex-pins{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}
+.lex-pin,.pin-list button{overflow-wrap:anywhere;max-width:100%;text-align:left}
+.lex-pin span{min-width:0}
+.lex-status{font-size:.86rem;color:#286057;line-height:1.5}
+.vocab .word-source{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:14px}
+.vocab .word-source button{flex:1;min-height:42px;font-size:.92rem}
+.pin-list summary{cursor:pointer;color:var(--blue);font-weight:700}
+.pin-list .row{padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.pin-list .row:first-of-type{margin-top:14px}
+.pin-list .row>button:first-child{justify-content:start;flex:1;min-width:100px;padding-left:0}
+.pin-list .row>button:last-child{font-size:.83rem;color:var(--muted)}
+.pin-list .row>button:last-child:hover{color:#9d2e31;background:#ffebed}
+.vocab .wordbox .lex-result{margin-top:20px;text-align:left}
+.vocab .wordbox .lex-result:before{content:"Nghĩa và cách dùng";color:var(--muted);font-size:.9rem}
+.wordopts button{overflow-wrap:anywhere;min-width:0}
+@media(max-width:520px){.vocab .word-source button{font-size:.83rem;padding:7px 3px}}

@@ -44,7 +44,7 @@ const cloud=(()=>{
   return {
    saved:Array.isArray(p.saved)?safeList(p.saved):safeList(Object.keys(p.saved||{}).filter(k=>p.saved[k]===true)),
    seen:strings(p.seen,questionIds,v=>['ok','redo','read'].includes(v)),read:strings(p.read,questionIds,safeInt),
-   practice:strings(p.practice,questionIds,string),vocab:strings(p.vocab,wordIds,v=>v===1||v===-1),
+   practice:strings(p.practice,questionIds,string),vocab:{...strings(p.vocab,wordIds,v=>v===1||v===-1),...mockHelp.cleanPins(p.vocab)},
    draft:cleanAttempt(string(p.draft)?parse(p.draft):p.draft,false),
    history:byDate((Array.isArray(p.history)?p.history:[]).map(h=>cleanAttempt(h,true)))
   }
@@ -208,12 +208,13 @@ const cloud=(()=>{
    s.last=snapshot(state);s.ready=true;s.time=Date.now();s.error=''
    persist()
    if(first){
-    studyPool=[];retryList=[];deck=[];pending=null;wFilter=wGroup=''
+    studyPool=[];retryList=[];deck=[];pending=null;wSaved=false;wFilter=wGroup=''
     go(0)
     if(state.draft?.end&&Date.now()>=state.draft.end)finish(true)
    }
    else if(view==='home')home()
    else if(view==='history')historyView()
+   else if(view==='words')refreshWords()
    else if(view==='study'||view==='saved')listCards()
    if(dirty(s))queue(s)
   }catch(e){s.error=errorText(e);if(first)throw e}
@@ -228,7 +229,7 @@ const cloud=(()=>{
    '<div id="cloudStatus" role="status">'+esc(status())+'</div>'+
    '<p class="hint">Đồng bộ 30 bài gần nhất, điểm, câu đã lưu, bài làm dở, câu đang ôn và từ vựng. Nên lưu và thoát trước khi chuyển thiết bị.</p>'+
    '<div class="cloud-actions">'+b('Đồng bộ ngay','cloud.sync()','soft','cloud')+b('Khóa Gemini','gemini.settings()','outline','spark')+'</div>'+
-   (hasGuest?'<div class="import-box"><strong>Dữ liệu khách trên thiết bị này</strong><p class="hint">'+local.history.length+' bài đã nộp · '+local.saved.length+' câu đã lưu. Chỉ nhập nếu đây là dữ liệu của bạn. Dữ liệu tài khoản được ưu tiên khi trùng.</p>'+b('Nhập dữ liệu khách','cloud.importLocal()','outline')+'</div>':''),
+   (hasGuest?'<div class="import-box"><strong>Dữ liệu khách trên thiết bị này</strong><p class="hint">'+local.history.length+' bài đã nộp · '+local.saved.length+' câu đã lưu · '+mockHelp.savedWords(local.vocab).length+' từ đã lưu. Chỉ nhập nếu đây là dữ liệu của bạn. Dữ liệu tài khoản được ưu tiên khi trùng.</p>'+b('Nhập dữ liệu khách','cloud.importLocal()','outline')+'</div>':''),
    b('Đăng xuất','cloud.logout()','link')+b('Đóng','modal.close()','primary'))
  }
  function loginForm(){
@@ -311,7 +312,7 @@ const cloud=(()=>{
   }
   try{sessionStorage.removeItem(remembered);localStorage.removeItem(s.local)}catch{}
   session=null;problem='';storage=guest;state=cleanProgress(get(guest,{}))
-  studyPool=[];retryList=[];deck=[];pending=null;wFilter=wGroup=''
+  studyPool=[];retryList=[];deck=[];pending=null;wSaved=false;wFilter=wGroup=''
   go(0);notify('Đã trở về chế độ khách.')
  }
  const encode=bytes=>btoa(String.fromCharCode(...bytes))

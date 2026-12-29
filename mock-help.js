@@ -541,11 +541,64 @@ function explanation(k,p){
  '<div class="lex-context"><small>Câu đang ôn</small><p>'+context+'</p><small>'+esc(q.src)+'</small></div>'+
  (isVi?'':example(k,normalize(eng)))+'</div>'
 }
+// Store only a reference to the source. The English key identifies repeats
+// across questions. A false value propagates removals through Firestore merges.
+function entry(ref){
+ if(typeof ref!=='string'||!/^([ogev][A-Z]?\d+):(\d{1,3}):[01]$/.test(ref))return
+ const [k,i,kind]=ref.split(':')
+ if(!Object.hasOwn(Q,k))return
+ const p=partsOf(k)[i]
+ if(!p||p.en?.startsWith('dấu '))return
+ const phrase=kind==='1'&&!p.en?phraseAt(Q[k].q,p):null
+ if(kind==='1'&&!phrase)return
+ const en=p.en||phrase?.term||p.term
+ const term=normalize(en),key=encodeURIComponent(term).replaceAll('.','%2E')
+ const vi=p.en?p.term:phrase?.meaning||(term==='e.g.'?'ví dụ như':
+  [...new Set((lex.get(term)||[]).map(e=>e.vi))].join(' / '))
+ if(!vi)return
+ return {en,vi,k,ref,p,pin:'pin:'+key,id:'rate:'+key}
+}
+function savedWords(vocab=state.vocab){
+ const list=[]
+ for(const [key,ref] of Object.entries(vocab)){
+  if(!key.startsWith('pin:')||!ref)continue
+  const w=entry(ref)
+  if(w?.pin===key)list.push(w)
+ }
+ return list
+}
+function cleanPins(vocab){
+ const out={}
+ for(const w of savedWords(vocab||{})){
+  out[w.pin]=w.ref
+  if([1,-1].includes(vocab[w.id]))out[w.id]=vocab[w.id]
+ }
+ return out
+}
+function pinButton(w,phrase){
+ const active=!!state.vocab[w.pin]
+ const title=phrase?'cụm “'+esc(w.en)+'”':'từ'
+ return '<button type="button" class="lex-pin '+(active?'done':'soft')+'" aria-pressed="'+active+'" onclick="mockHelp.pin(this,\''+w.ref+'\')">'+icon(active?'check':'save')+
+  '<span>'+(active?'Đã lưu '+title+' · Bỏ lưu':'Lưu '+title)+'</span></button>'
+}
+function pin(el,ref){
+ if(!languageEnabled())return
+ const w=entry(ref)
+ if(!w)return
+ state.vocab[w.pin]=state.vocab[w.pin]?false:ref
+ persist()
+ el.outerHTML=pinButton(w,ref.endsWith(':1'))
+ const status=modal.querySelector('.lex-status')
+ status.textContent=state.vocab[w.pin]?'Đã thêm vào Từ vựng → Từ đã lưu.':'Đã bỏ lưu “'+w.en+'”.'
+}
 function explain(el,i){
  if(!languageEnabled())return
  const k=el.closest('.language').dataset.q,p=partsOf(k)[i]
  if(!p)return
- pop(esc(p.term),explanation(k,p),b('Quay lại câu hỏi','modal.close()','primary'))
+ const word=entry(k+':'+i+':0'),phrase=entry(k+':'+i+':1')
+ const tools=word?'<div class="lex-pins">'+pinButton(word,false)+
+  (phrase&&phrase.pin!==word.pin?pinButton(phrase,true):'')+'</div><div class="lex-status" role="status"></div>':''
+ pop(esc(p.term),tools+explanation(k,p),b('Quay lại câu hỏi','modal.close()','primary'))
  modal.scrollTop=0
 }
 // Tile identifiers distinguish duplicates for dragging. For checking, two
@@ -580,5 +633,5 @@ function tileFeedback(k){
  if(!board(k).used.length)feedback.delete(board(k))
  return checked(k)?checkState(k).flags:[]
 }
-return {prompt,toggle,lookup,explain,checks,check,tileFeedback}
+return {prompt,toggle,lookup,explain,pin,savedWords,cleanPins,context:w=>explanation(w.k,w.p),checks,check,tileFeedback}
 })()
